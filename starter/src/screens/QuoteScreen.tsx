@@ -79,7 +79,9 @@ export function QuoteScreen({ navigation, route }: HomeQuoteProps): React.JSX.El
         />
 
         <Pressable
-          onPress={handleSubmit(onValid)}
+          onPress={() => {
+            void handleSubmit(onValid)();
+          }}
           disabled={formState.isSubmitting}
           style={({ pressed }) => [formStyles.boton, pressed && formStyles.botonPresionado]}
         >

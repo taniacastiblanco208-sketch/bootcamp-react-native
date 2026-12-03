@@ -173,7 +173,9 @@ export function CreateScreen({ navigation, route }: HomeCreateProps): React.JSX.
         />
 
         <Pressable
-          onPress={handleSubmit(onValid)}
+          onPress={() => {
+            void handleSubmit(onValid)();
+          }}
           disabled={guardando || (editando && !existente)}
           style={({ pressed }) => [
             formStyles.boton,
