@@ -163,7 +163,7 @@ export function HomeScreen({ navigation }: HomeListProps): React.JSX.Element {
                 Ver más ({mueblesOrdenados.length - mueblesVisibles.length} restantes)
               </Text>
             </Pressable>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           <View style={styles.centro}>

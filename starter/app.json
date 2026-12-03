@@ -11,6 +11,9 @@
     },
     "android": {
       "package": "com.tiendamuebles.app"
-    }
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
   }
 }
