@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CreateScreen } from '../screens/CreateScreen';
 import { DetailScreen } from '../screens/DetailScreen';
 import { HomeScreen } from '../screens/HomeScreen';
+import { QuoteScreen } from '../screens/QuoteScreen';
 import { SavedScreen } from '../screens/SavedScreen';
 import { useSavedStore } from '../stores/savedStore';
 import { COLORS, TYPOGRAPHY } from '../theme';
@@ -42,11 +43,19 @@ function HomeStack(): React.JSX.Element {
         component={DetailScreen}
         options={({ route }) => ({ title: route.params.name })}
       />
-      {/* Formulario para crear un mueble */}
+      {/* Formulario para crear o editar un mueble */}
       <Stack.Screen
         name="HomeCreate"
         component={CreateScreen}
-        options={{ title: 'Nuevo mueble' }}
+        options={({ route }) => ({
+          title: route.params?.id ? 'Editar mueble' : 'Nuevo mueble',
+        })}
+      />
+      {/* Formulario para solicitar una cotización */}
+      <Stack.Screen
+        name="HomeQuote"
+        component={QuoteScreen}
+        options={{ title: 'Solicitar cotización' }}
       />
     </Stack.Navigator>
   );

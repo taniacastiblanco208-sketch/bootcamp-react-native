@@ -1,31 +1,18 @@
-// Hook para eliminar un mueble (DELETE) con TanStack Query.
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+// Hook para eliminar un mueble: lo borra en la API (si es de la API)
+// y lo deja eliminado de forma permanente en el celular.
+import { useMutation } from '@tanstack/react-query';
 import { apiClient } from '../services/api';
-import { Mueble } from '../types';
-import { MUEBLES_QUERY_KEY } from './useMuebles';
+import { esLocal, useCatalogStore } from '../stores/catalogStore';
 
 export function useDeleteMueble() {
-  const queryClient = useQueryClient();
+  const eliminarLocal = useCatalogStore((state) => state.eliminar);
 
   return useMutation<void, Error, string>({
-    // Qué se hace al "mutar": pedir a la API que borre el mueble por su id
     mutationFn: async (id) => {
+      // Los muebles creados por la persona no existen en la API
+      if (esLocal(id)) return;
       await apiClient.delete(`/products/${id}`);
     },
-    // Si salió bien:
-    onSuccess: (_datos, id) => {
-      // 1. Quitamos el mueble de la lista que ya tenemos en caché,
-      //    así desaparece de la pantalla al instante.
-      queryClient.setQueryData<Mueble[]>(MUEBLES_QUERY_KEY, (lista) =>
-        lista ? lista.filter((m) => m.id !== id) : lista
-      );
-      // 2. Marcamos la lista como vieja (invalidación). Usamos
-      //    refetchType 'none' porque DummyJSON solo simula el borrado:
-      //    si pidiéramos la lista de nuevo, el mueble reaparecería.
-      queryClient.invalidateQueries({
-        queryKey: MUEBLES_QUERY_KEY,
-        refetchType: 'none',
-      });
-    },
+    onSuccess: (_datos, id) => eliminarLocal(id),
   });
 }

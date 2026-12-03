@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useDeleteMueble } from '../hooks/useDeleteMueble';
 import { useMueble } from '../hooks/useMuebles';
 import { HomeStackParamList } from '../navigation/types';
@@ -36,8 +37,8 @@ export function DetailScreen(): React.JSX.Element {
   const addItem = useSavedStore((state) => state.addItem);
   const removeItem = useSavedStore((state) => state.removeItem);
 
-  // Navegación (para volver a la lista) y mutación para eliminar
-  const navigation = useNavigation();
+  // Navegación (para volver a la lista, editar o cotizar) y mutación para eliminar
+  const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const eliminar = useDeleteMueble();
 
   // Pide confirmación y, si acepta, elimina el mueble en la API
@@ -138,6 +139,28 @@ export function DetailScreen(): React.JSX.Element {
           <Text style={[styles.botonTexto, guardado && styles.botonTextoGuardado]}>
             {guardado ? 'Quitar de guardados' : 'Guardar'}
           </Text>
+        </Pressable>
+
+        {/* Formulario para pedir una cotización de este mueble */}
+        <Pressable
+          onPress={() =>
+            navigation.navigate('HomeQuote', {
+              id: mueble.id,
+              name: mueble.nombre,
+              precio: mueble.precio,
+            })
+          }
+          style={({ pressed }) => [styles.botonSecundario, pressed && styles.botonPresionado]}
+        >
+          <Text style={styles.botonSecundarioTexto}>Solicitar cotización</Text>
+        </Pressable>
+
+        {/* Formulario de edición (el mismo de crear, con el id del mueble) */}
+        <Pressable
+          onPress={() => navigation.navigate('HomeCreate', { id: mueble.id })}
+          style={({ pressed }) => [styles.botonSecundario, pressed && styles.botonPresionado]}
+        >
+          <Text style={styles.botonSecundarioTexto}>Editar mueble</Text>
         </Pressable>
 
         {/* Elimina el mueble (DELETE con useMutation) */}
@@ -252,6 +275,19 @@ const styles = StyleSheet.create({
   },
   botonTextoGuardado: {
     color: COLORS.accent,
+  },
+  botonSecundario: {
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    marginTop: SPACING.md,
+  },
+  botonSecundarioTexto: {
+    color: COLORS.accent,
+    fontSize: TYPOGRAPHY.size.base,
+    fontWeight: TYPOGRAPHY.weight.semibold,
   },
   botonEliminar: {
     borderWidth: 1,

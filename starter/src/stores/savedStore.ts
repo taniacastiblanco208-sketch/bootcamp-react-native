@@ -9,6 +9,7 @@ interface SavedStore {
   items: Mueble[]; // muebles guardados
   addItem: (mueble: Mueble) => void; // guarda un mueble (sin repetirlo)
   removeItem: (id: string) => void; // quita un mueble por su id
+  updateItem: (mueble: Mueble) => void; // actualiza un mueble guardado (si existe)
   clearAll: () => void; // quita todos
   isItemSaved: (id: string) => boolean; // ¿este mueble ya está guardado?
 }
@@ -26,6 +27,12 @@ export const useSavedStore = create<SavedStore>((set, get) => ({
   removeItem: (id) => {
     // Nos quedamos con todos los muebles menos el que tiene ese id
     set((state) => ({ items: state.items.filter((m) => m.id !== id) }));
+  },
+
+  updateItem: (mueble) => {
+    set((state) => ({
+      items: state.items.map((m) => (m.id === mueble.id ? mueble : m)),
+    }));
   },
 
   clearAll: () => {

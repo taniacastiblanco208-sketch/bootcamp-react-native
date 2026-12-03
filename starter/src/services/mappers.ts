@@ -1,4 +1,5 @@
 // Convierte lo que responde la API al formato de nuestra app (Mueble).
+import { MuebleFormData } from '../schemas/muebleSchema';
 import { CategoriaMueble, Mueble, ProductoApi } from '../types';
 
 // La API cobra en dólares; para practicar lo pasamos a pesos con un valor fijo.
@@ -33,5 +34,24 @@ export function aMueble(producto: ProductoApi): Mueble {
     precio: Math.round(producto.price * COP_POR_USD),
     imagen: producto.thumbnail ?? '',
     enStock: (producto.stock ?? 0) > 0,
+  };
+}
+
+// Imagen de relleno para muebles creados sin foto
+export const IMAGEN_POR_DEFECTO = 'https://placehold.co/600x400.png?text=Mueble';
+
+// Convierte lo que salió del formulario (ya validado por Zod) en un Mueble.
+// Si se está editando, "base" conserva los campos que el formulario no toca.
+export function deFormulario(datos: MuebleFormData, id: string, base?: Mueble): Mueble {
+  return {
+    ...base,
+    id,
+    nombre: datos.nombre,
+    categoria: datos.categoria,
+    marca: datos.marca || undefined,
+    descripcion: datos.descripcion || undefined,
+    precio: datos.precio,
+    imagen: datos.imagen || base?.imagen || IMAGEN_POR_DEFECTO,
+    enStock: datos.enStock,
   };
 }

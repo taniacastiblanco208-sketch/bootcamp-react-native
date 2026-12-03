@@ -14,7 +14,8 @@ export type HomeStackParamList = {
     categoria: CategoriaMueble;
     precio: number;
   };
-  HomeCreate: undefined; // formulario para crear un mueble
+  HomeCreate: { id?: string } | undefined; // formulario: sin id crea, con id edita
+  HomeQuote: { id: string; name: string; precio: number }; // solicitar cotización
 };
 
 // Pestañas de abajo
@@ -26,5 +27,6 @@ export type RootTabParamList = {
 // Tipos listos para usar en cada pantalla (props de navigation y route)
 export type HomeListProps = NativeStackScreenProps<HomeStackParamList, 'HomeList'>;
 export type HomeCreateProps = NativeStackScreenProps<HomeStackParamList, 'HomeCreate'>;
+export type HomeQuoteProps = NativeStackScreenProps<HomeStackParamList, 'HomeQuote'>;
 export type HomeDetailProps = NativeStackScreenProps<HomeStackParamList, 'HomeDetail'>;
 export type SavedProps = BottomTabScreenProps<RootTabParamList, 'Saved'>;

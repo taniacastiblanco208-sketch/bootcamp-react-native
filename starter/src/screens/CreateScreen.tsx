@@ -1,5 +1,7 @@
-// Formulario para crear un mueble nuevo (envía un POST con useMutation).
-import React, { useState } from 'react';
+// Formulario para crear o editar un mueble.
+// Usa react-hook-form (useForm + Controller) y valida con Zod (zodResolver).
+// Sin params crea un mueble; con params.id edita el que ya existe.
+import React, { useEffect } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -7,129 +9,181 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Controller, useForm } from 'react-hook-form';
+import { FormField, formStyles } from '../components/FormField';
 import { useCreateMueble } from '../hooks/useCreateMueble';
+import { useMueble } from '../hooks/useMuebles';
+import { useUpdateMueble } from '../hooks/useUpdateMueble';
 import { HomeCreateProps } from '../navigation/types';
+import {
+  MuebleFormData,
+  MuebleFormInput,
+  muebleSchema,
+} from '../schemas/muebleSchema';
 import { mensajeDeError } from '../services/api';
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../theme';
-import { CATEGORIAS, CategoriaMueble } from '../types';
+import { CATEGORIAS } from '../types';
 
-export function CreateScreen({ navigation }: HomeCreateProps): React.JSX.Element {
-  // Lo que la persona escribe (todo como texto; el precio se convierte al enviar)
-  const [nombre, setNombre] = useState<string>('');
-  const [descripcion, setDescripcion] = useState<string>('');
-  const [precio, setPrecio] = useState<string>('');
-  const [categoria, setCategoria] = useState<CategoriaMueble>('Sala');
+const VALORES_INICIALES: MuebleFormInput = {
+  nombre: '',
+  categoria: 'Sala',
+  precio: '',
+  marca: '',
+  imagen: '',
+  descripcion: '',
+  enStock: true,
+};
 
-  // Mensaje de error del formulario (si algo falta)
-  const [errorForm, setErrorForm] = useState<string>('');
+export function CreateScreen({ navigation, route }: HomeCreateProps): React.JSX.Element {
+  const id = route.params?.id;
+  const editando = id !== undefined;
 
-  // isPending es true mientras se envía el POST
-  const { mutate, isPending } = useCreateMueble();
+  // En modo edición traemos el mueble para rellenar el formulario
+  const { data: existente } = useMueble(id ?? '');
 
-  const enviar = (): void => {
-    const precioNumero = Number(precio.replace(/[^0-9]/g, '')); // solo dígitos
+  const crear = useCreateMueble();
+  const editar = useUpdateMueble();
+  const guardando = crear.isPending || editar.isPending;
 
-    // Validaciones simples
-    if (nombre.trim() === '') {
-      setErrorForm('Escribe el nombre del mueble.');
+  // Tres tipos: lo que se escribe, el contexto y lo que sale ya validado
+  const { control, handleSubmit, reset } = useForm<MuebleFormInput, unknown, MuebleFormData>({
+    resolver: zodResolver(muebleSchema),
+    defaultValues: VALORES_INICIALES,
+  });
+
+  // Al llegar el mueble a editar, rellenamos los campos
+  useEffect(() => {
+    if (!existente) return;
+    reset({
+      nombre: existente.nombre,
+      categoria: existente.categoria,
+      precio: String(existente.precio),
+      marca: existente.marca ?? '',
+      imagen: existente.imagen,
+      descripcion: existente.descripcion ?? '',
+      enStock: existente.enStock,
+    });
+    // Solo al cargar el mueble: no queremos pisar lo que la persona va escribiendo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [existente?.id]);
+
+  // Se ejecuta solo si Zod aprobó todos los campos
+  const onValid = (datos: MuebleFormData): void => {
+    if (editando) {
+      if (!existente) return;
+      editar.mutate(
+        { base: existente, datos },
+        {
+          onSuccess: () => {
+            Alert.alert('Mueble actualizado', 'Los cambios quedaron guardados.');
+            navigation.goBack();
+          },
+          onError: (error) => Alert.alert('No se pudo actualizar', mensajeDeError(error)),
+        }
+      );
       return;
     }
-    if (precioNumero <= 0) {
-      setErrorForm('Escribe un precio mayor que 0.');
-      return;
-    }
-    setErrorForm('');
-
-    mutate(
-      {
-        nombre: nombre.trim(),
-        descripcion: descripcion.trim(),
-        categoria,
-        precio: precioNumero,
+    crear.mutate(datos, {
+      onSuccess: () => {
+        Alert.alert('Mueble creado', 'Ya aparece en tu catálogo.');
+        navigation.goBack();
       },
-      {
-        // Salió bien: avisamos y volvemos a la lista
-        onSuccess: () => {
-          Alert.alert(
-            'Mueble creado',
-            'La API de práctica confirmó el envío, pero no guarda los datos, por eso no aparecerá en la lista.'
-          );
-          navigation.goBack();
-        },
-        // Falló: mostramos el motivo
-        onError: (error) => {
-          Alert.alert('No se pudo crear', mensajeDeError(error));
-        },
-      }
-    );
+      onError: (error) => Alert.alert('No se pudo crear', mensajeDeError(error)),
+    });
   };
 
   return (
     <KeyboardAvoidingView
-      style={styles.contenedor}
+      style={formStyles.contenedor}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
-        <Text style={styles.etiqueta}>Nombre</Text>
-        <TextInput
-          style={styles.input}
-          value={nombre}
-          onChangeText={setNombre}
-          placeholder="Ej: Sofá cama 2 puestos"
-          placeholderTextColor={COLORS.textMuted}
-        />
+      <ScrollView contentContainerStyle={formStyles.contenido} keyboardShouldPersistTaps="handled">
+        <FormField control={control} name="nombre" label="Nombre" placeholder="Ej: Sofá cama 2 puestos" />
 
-        <Text style={styles.etiqueta}>Precio (COP)</Text>
-        <TextInput
-          style={styles.input}
-          value={precio}
-          onChangeText={setPrecio}
+        <FormField
+          control={control}
+          name="precio"
+          label="Precio (COP)"
           placeholder="Ej: 950000"
-          placeholderTextColor={COLORS.textMuted}
           keyboardType="numeric"
+          soloDigitos
         />
 
-        <Text style={styles.etiqueta}>Categoría</Text>
-        <View style={styles.categorias}>
-          {CATEGORIAS.map((c) => (
-            <Pressable
-              key={c}
-              onPress={() => setCategoria(c)}
-              style={[styles.chip, categoria === c && styles.chipActivo]}
-            >
-              <Text style={[styles.chipTexto, categoria === c && styles.chipTextoActivo]}>
-                {c}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <Text style={formStyles.etiqueta}>Categoría</Text>
+        <Controller
+          control={control}
+          name="categoria"
+          render={({ field: { value, onChange }, fieldState: { error } }) => (
+            <View>
+              <View style={styles.categorias}>
+                {CATEGORIAS.map((c) => (
+                  <Pressable
+                    key={c}
+                    onPress={() => onChange(c)}
+                    style={[styles.chip, value === c && styles.chipActivo]}
+                  >
+                    <Text style={[styles.chipTexto, value === c && styles.chipTextoActivo]}>
+                      {c}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              {error?.message && <Text style={styles.error}>{error.message}</Text>}
+            </View>
+          )}
+        />
 
-        <Text style={styles.etiqueta}>Descripción</Text>
-        <TextInput
-          style={[styles.input, styles.inputGrande]}
-          value={descripcion}
-          onChangeText={setDescripcion}
+        <FormField control={control} name="marca" label="Marca (opcional)" placeholder="Ej: Muebles Albura" />
+
+        <FormField
+          control={control}
+          name="imagen"
+          label="URL de la imagen (opcional)"
+          placeholder="https://..."
+          keyboardType="url"
+          autoCapitalize="none"
+        />
+
+        <FormField
+          control={control}
+          name="descripcion"
+          label="Descripción"
           placeholder="Material, medidas, detalles..."
-          placeholderTextColor={COLORS.textMuted}
           multiline
         />
 
-        {errorForm !== '' && <Text style={styles.error}>{errorForm}</Text>}
+        <Controller
+          control={control}
+          name="enStock"
+          render={({ field: { value, onChange } }) => (
+            <View style={styles.filaStock}>
+              <Text style={styles.textoStock}>{value ? 'En stock' : 'Agotado'}</Text>
+              <Switch
+                value={value}
+                onValueChange={onChange}
+                trackColor={{ true: COLORS.accent, false: COLORS.disabled }}
+              />
+            </View>
+          )}
+        />
 
         <Pressable
-          onPress={enviar}
-          disabled={isPending}
+          onPress={handleSubmit(onValid)}
+          disabled={guardando || (editando && !existente)}
           style={({ pressed }) => [
-            styles.boton,
-            pressed && styles.botonPresionado,
-            isPending && styles.botonDeshabilitado,
+            formStyles.boton,
+            pressed && formStyles.botonPresionado,
+            (guardando || (editando && !existente)) && formStyles.botonDeshabilitado,
           ]}
         >
-          <Text style={styles.botonTexto}>{isPending ? 'Enviando...' : 'Crear mueble'}</Text>
+          <Text style={formStyles.botonTexto}>
+            {guardando ? 'Guardando...' : editando ? 'Guardar cambios' : 'Crear mueble'}
+          </Text>
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -137,40 +191,7 @@ export function CreateScreen({ navigation }: HomeCreateProps): React.JSX.Element
 }
 
 const styles = StyleSheet.create({
-  contenedor: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  contenido: {
-    padding: SPACING.lg,
-  },
-  etiqueta: {
-    fontSize: TYPOGRAPHY.size.xs,
-    fontWeight: TYPOGRAPHY.weight.semibold,
-    color: COLORS.textSecondary,
-    textTransform: 'uppercase',
-    marginTop: SPACING.base,
-    marginBottom: SPACING.xs,
-  },
-  input: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm + 2,
-    fontSize: TYPOGRAPHY.size.base,
-    color: COLORS.textPrimary,
-  },
-  inputGrande: {
-    minHeight: 90,
-    textAlignVertical: 'top',
-  },
-  categorias: {
-    flexDirection: 'row',
-    flexWrap: 'wrap', // si no caben en una fila, pasan a la siguiente
-    gap: SPACING.sm,
-  },
+  categorias: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   chip: {
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
@@ -179,39 +200,19 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
   },
-  chipActivo: {
-    backgroundColor: COLORS.accent,
-    borderColor: COLORS.accent,
-  },
-  chipTexto: {
-    fontSize: TYPOGRAPHY.size.sm,
-    color: COLORS.textPrimary,
-  },
-  chipTextoActivo: {
-    color: COLORS.textLight,
-    fontWeight: TYPOGRAPHY.weight.semibold,
-  },
-  error: {
-    color: COLORS.error,
-    fontSize: TYPOGRAPHY.size.sm,
+  chipActivo: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
+  chipTexto: { fontSize: TYPOGRAPHY.size.sm, color: COLORS.textPrimary },
+  chipTextoActivo: { color: COLORS.textLight, fontWeight: TYPOGRAPHY.weight.semibold },
+  error: { color: COLORS.error, fontSize: TYPOGRAPHY.size.sm, marginTop: SPACING.xs },
+  filaStock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginTop: SPACING.base,
   },
-  boton: {
-    backgroundColor: COLORS.accent,
-    paddingVertical: SPACING.md,
-    borderRadius: RADIUS.sm,
-    alignItems: 'center',
-    marginTop: SPACING.xl,
-  },
-  botonPresionado: {
-    opacity: 0.8,
-  },
-  botonDeshabilitado: {
-    backgroundColor: COLORS.disabled,
-  },
-  botonTexto: {
-    color: COLORS.textLight,
+  textoStock: {
     fontSize: TYPOGRAPHY.size.base,
     fontWeight: TYPOGRAPHY.weight.semibold,
+    color: COLORS.textPrimary,
   },
 });
