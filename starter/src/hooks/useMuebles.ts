@@ -1,6 +1,7 @@
 // Hooks que piden los muebles a la API con TanStack Query y les aplican
 // los cambios guardados en el celular (creados, editados y eliminados).
 import { useMemo } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../services/api';
 import { aMueble } from '../services/mappers';
@@ -13,31 +14,61 @@ interface RespuestaLista {
   products: ProductoApi[];
 }
 
+// Clave de AsyncStorage donde se guarda la última lista traída de la API
+const CACHE_KEY = '@muebles_cache';
+
+// La lista y de dónde salió: de la red o de la copia guardada en el celular
+interface ListaApi {
+  items: Mueble[];
+  origen: 'red' | 'cache';
+}
+
+// Lee la copia guardada (null si no hay o está dañada)
+async function leerCache(): Promise<Mueble[] | null> {
+  try {
+    const crudo = await AsyncStorage.getItem(CACHE_KEY);
+    return crudo ? (JSON.parse(crudo) as Mueble[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 // Lista de muebles: los de la API (sin eliminados y con ediciones) + los creados
 export function useMuebles() {
   const creados = useCatalogStore((state) => state.creados);
   const editados = useCatalogStore((state) => state.editados);
   const eliminados = useCatalogStore((state) => state.eliminados);
 
-  const consulta = useQuery<Mueble[]>({
+  const consulta = useQuery<ListaApi>({
     queryKey: MUEBLES_QUERY_KEY,
-    queryFn: async () => {
-      const { data } = await apiClient.get<RespuestaLista>(
-        '/products/category/furniture'
-      );
-      return data.products.map(aMueble);
+    queryFn: async (): Promise<ListaApi> => {
+      try {
+        const { data } = await apiClient.get<RespuestaLista>(
+          '/products/category/furniture'
+        );
+        const items = data.products.map(aMueble);
+        // Con red: guardamos una copia para cuando no haya conexión
+        await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(items)).catch(() => undefined);
+        return { items, origen: 'red' };
+      } catch (error) {
+        // Sin red: usamos la copia guardada; si tampoco hay copia, es un error
+        const copia = await leerCache();
+        if (copia) return { items: copia, origen: 'cache' };
+        throw error;
+      }
     },
   });
 
   const data = useMemo<Mueble[] | undefined>(() => {
     if (!consulta.data) return undefined;
-    const deLaApi = consulta.data
+    const deLaApi = consulta.data.items
       .filter((m) => !eliminados.includes(m.id))
       .map((m) => editados[m.id] ?? m);
     return [...creados, ...deLaApi];
   }, [consulta.data, creados, editados, eliminados]);
 
-  return { ...consulta, data };
+  // desdeCache: true cuando la lista salió de la copia guardada (sin red)
+  return { ...consulta, data, desdeCache: consulta.data?.origen === 'cache' };
 }
 
 // Un solo mueble por id. Los creados por la persona viven en el celular;

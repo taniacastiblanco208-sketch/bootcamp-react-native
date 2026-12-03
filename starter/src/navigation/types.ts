@@ -22,6 +22,7 @@ export type HomeStackParamList = {
 export type RootTabParamList = {
   Home: NavigatorScreenParams<HomeStackParamList>; // dentro va el stack
   Saved: undefined; // muebles guardados (viene del store)
+  Settings: undefined; // preferencias (MMKV) y código de acceso (SecureStore)
 };
 
 // Tipos listos para usar en cada pantalla (props de navigation y route)
@@ -30,3 +31,4 @@ export type HomeCreateProps = NativeStackScreenProps<HomeStackParamList, 'HomeCr
 export type HomeQuoteProps = NativeStackScreenProps<HomeStackParamList, 'HomeQuote'>;
 export type HomeDetailProps = NativeStackScreenProps<HomeStackParamList, 'HomeDetail'>;
 export type SavedProps = BottomTabScreenProps<RootTabParamList, 'Saved'>;
+export type SettingsProps = BottomTabScreenProps<RootTabParamList, 'Settings'>;

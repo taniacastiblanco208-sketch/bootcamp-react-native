@@ -7,7 +7,7 @@ import { Control, Controller, FieldValues, Path } from 'react-hook-form';
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../theme';
 
 interface FormFieldProps<T extends FieldValues>
-  extends Pick<TextInputProps, 'placeholder' | 'keyboardType' | 'autoCapitalize' | 'multiline'> {
+  extends Pick<TextInputProps, 'placeholder' | 'keyboardType' | 'autoCapitalize' | 'multiline' | 'secureTextEntry' | 'maxLength'> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   control: Control<T, any, any>;
   name: Path<T>;

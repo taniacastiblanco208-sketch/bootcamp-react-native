@@ -10,13 +10,14 @@ import { Mueble } from '../types';
 interface ItemCardProps {
   mueble: Mueble;
   onPress?: () => void;
+  compacto?: boolean; // modo compacto: sin foto y con menos datos
 }
 
 // Convierte 1890000 en "$ 1.890.000"
 const formatearPrecio = (valor: number): string =>
   `$ ${valor.toLocaleString('es-CO')}`;
 
-export function ItemCard({ mueble, onPress }: ItemCardProps): React.JSX.Element {
+export function ItemCard({ mueble, onPress, compacto = false }: ItemCardProps): React.JSX.Element {
   // Selectores: cada uno lee SOLO lo que necesita del store.
   // Así la tarjeta se redibuja únicamente cuando cambia su propio estado.
   const guardado = useSavedStore((state) =>
@@ -41,16 +42,25 @@ export function ItemCard({ mueble, onPress }: ItemCardProps): React.JSX.Element 
       style={({ pressed }) => [styles.card, pressed && onPress && styles.cardPresionada]}
     >
       {/* Foto del mueble */}
-      <Image source={{ uri: mueble.imagen }} style={styles.imagen} />
+      {!compacto && <Image source={{ uri: mueble.imagen }} style={styles.imagen} />}
 
-      <View style={styles.contenido}>
-        {/* Etiqueta (badge) con la categoría */}
-        <View style={styles.badge}>
-          <Text style={styles.badgeTexto}>{mueble.categoria.toUpperCase()}</Text>
-        </View>
+      <View style={[styles.contenido, compacto && styles.contenidoCompacto]}>
+        {/* Etiqueta (badge) con la categoría (en modo compacto se oculta) */}
+        {!compacto && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeTexto}>{mueble.categoria.toUpperCase()}</Text>
+          </View>
+        )}
 
-        <Text style={styles.nombre}>{mueble.nombre}</Text>
-        <Text style={styles.material}>{mueble.marca ?? mueble.material ?? ''}</Text>
+        <Text
+          style={[styles.nombre, compacto && styles.nombreCompacto]}
+          numberOfLines={compacto ? 1 : undefined}
+        >
+          {mueble.nombre}
+        </Text>
+        {!compacto && (
+          <Text style={styles.material}>{mueble.marca ?? mueble.material ?? ''}</Text>
+        )}
 
         {/* Precio a la izquierda, botón a la derecha */}
         <View style={styles.fila}>
@@ -98,6 +108,13 @@ const styles = StyleSheet.create({
   },
   contenido: {
     padding: SPACING.base,
+  },
+  contenidoCompacto: {
+    paddingVertical: SPACING.md,
+  },
+  nombreCompacto: {
+    marginTop: 0,
+    fontSize: TYPOGRAPHY.size.base,
   },
   badge: {
     alignSelf: 'flex-start', // la etiqueta solo ocupa lo que necesita

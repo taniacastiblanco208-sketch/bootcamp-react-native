@@ -1,5 +1,5 @@
 // Pantalla principal: encabezado, buscador y lista de muebles que vienen de la API.
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -15,6 +15,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { ItemCard } from '../components/ItemCard';
 import { useMuebles } from '../hooks/useMuebles';
+import { usePreferences } from '../hooks/usePreferences';
 import { HomeListProps } from '../navigation/types';
 import { mensajeDeError } from '../services/api';
 import { useSavedStore } from '../stores/savedStore';
@@ -39,7 +40,10 @@ function Separador(): React.JSX.Element {
 export function HomeScreen({ navigation }: HomeListProps): React.JSX.Element {
   // Pedimos los muebles a la API. TanStack Query nos da el estado de la petición:
   //   isLoading: cargando por primera vez | isError: falló | data: los muebles
-  const { data, isLoading, isError, error, refetch, isRefetching } = useMuebles();
+  const { data, isLoading, isError, error, refetch, isRefetching, desdeCache } = useMuebles();
+
+  // Preferencias guardadas con MMKV (orden, modo compacto y muebles por página)
+  const { sortBy, sortOrder, compactMode, itemsPerPage } = usePreferences();
   const muebles = useMemo<Mueble[]>(() => data ?? [], [data]);
 
   // Cuántos muebles hay guardados (para el encabezado)
@@ -47,6 +51,9 @@ export function HomeScreen({ navigation }: HomeListProps): React.JSX.Element {
 
   // Texto que la persona escribe en el buscador
   const [busqueda, setBusqueda] = useState<string>('');
+
+  // Cuántas páginas se están mostrando (sube con "Ver más")
+  const [paginas, setPaginas] = useState<number>(1);
 
   // Lista filtrada. useMemo evita recalcular si nada cambió.
   const mueblesFiltrados = useMemo<Mueble[]>(() => {
@@ -60,11 +67,34 @@ export function HomeScreen({ navigation }: HomeListProps): React.JSX.Element {
     );
   }, [muebles, busqueda]);
 
+  // Orden elegido en Ajustes (por nombre o por precio, ascendente o descendente)
+  const mueblesOrdenados = useMemo<Mueble[]>(() => {
+    const factor = sortOrder === 'asc' ? 1 : -1;
+    return [...mueblesFiltrados].sort((a, b) =>
+      sortBy === 'precio'
+        ? (a.precio - b.precio) * factor
+        : a.nombre.localeCompare(b.nombre, 'es') * factor
+    );
+  }, [mueblesFiltrados, sortBy, sortOrder]);
+
+  // Paginación: mostramos "itemsPerPage" muebles por cada página
+  const cantidadVisible = itemsPerPage * paginas;
+  const mueblesVisibles = useMemo<Mueble[]>(
+    () => mueblesOrdenados.slice(0, cantidadVisible),
+    [mueblesOrdenados, cantidadVisible]
+  );
+
+  // Si cambia la búsqueda o la cantidad por página, volvemos a la primera página
+  useEffect(() => {
+    setPaginas(1);
+  }, [busqueda, itemsPerPage]);
+
   // Cómo se dibuja cada fila. Al tocar una tarjeta vamos al detalle.
   const renderItem = useCallback<ListRenderItem<Mueble>>(
     ({ item }) => (
       <ItemCard
         mueble={item}
+        compacto={compactMode}
         onPress={() =>
           navigation.navigate('HomeDetail', {
             id: item.id,
@@ -75,7 +105,7 @@ export function HomeScreen({ navigation }: HomeListProps): React.JSX.Element {
         }
       />
     ),
-    [navigation]
+    [navigation, compactMode]
   );
 
   // Lo que se muestra debajo del encabezado según el estado de la petición
@@ -111,7 +141,7 @@ export function HomeScreen({ navigation }: HomeListProps): React.JSX.Element {
     // 3) Lista (si no hay resultados muestra el estado vacío)
     return (
       <FlatList
-        data={mueblesFiltrados}
+        data={mueblesVisibles}
         keyExtractor={obtenerClave}
         renderItem={renderItem}
         ItemSeparatorComponent={Separador}
@@ -122,6 +152,19 @@ export function HomeScreen({ navigation }: HomeListProps): React.JSX.Element {
         onRefresh={() => {
           void refetch();
         }}
+        // Botón al final para mostrar más muebles
+        ListFooterComponent={
+          mueblesVisibles.length < mueblesOrdenados.length ? (
+            <Pressable
+              onPress={() => setPaginas((p) => p + 1)}
+              style={({ pressed }) => [styles.verMas, pressed && styles.botonPresionado]}
+            >
+              <Text style={styles.verMasTexto}>
+                Ver más ({mueblesOrdenados.length - mueblesVisibles.length} restantes)
+              </Text>
+            </Pressable>
+          ) : null
+        }
         ListEmptyComponent={
           <View style={styles.centro}>
             <Text style={styles.centroTitulo}>No encontramos muebles</Text>
@@ -150,7 +193,7 @@ export function HomeScreen({ navigation }: HomeListProps): React.JSX.Element {
           <View style={styles.headerTextos}>
             <Text style={styles.titulo}>Tienda de Muebles</Text>
             <Text style={styles.subtitulo}>
-              Catálogo · {mueblesFiltrados.length} de {muebles.length} muebles ·{' '}
+              Catálogo · {mueblesVisibles.length} de {mueblesFiltrados.length} muebles ·{' '}
               {cantidadGuardados} guardados
             </Text>
           </View>
@@ -176,6 +219,15 @@ export function HomeScreen({ navigation }: HomeListProps): React.JSX.Element {
           returnKeyType="search"
         />
       </View>
+
+      {/* Aviso cuando la lista sale de la copia guardada (sin red) */}
+      {desdeCache && (
+        <View style={styles.bannerOffline}>
+          <Text style={styles.bannerOfflineTexto}>
+            ⚠️ Sin conexión: mostrando datos guardados en el dispositivo
+          </Text>
+        </View>
+      )}
 
       {renderContenido()}
     </KeyboardAvoidingView>
@@ -265,6 +317,28 @@ const styles = StyleSheet.create({
   },
   botonPresionado: {
     opacity: 0.8,
+  },
+  verMas: {
+    alignItems: 'center',
+    paddingVertical: SPACING.md,
+    marginTop: SPACING.base,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+  },
+  verMasTexto: {
+    color: COLORS.accent,
+    fontWeight: TYPOGRAPHY.weight.semibold,
+  },
+  bannerOffline: {
+    backgroundColor: COLORS.warning,
+    paddingHorizontal: SPACING.base,
+    paddingVertical: SPACING.sm,
+  },
+  bannerOfflineTexto: {
+    color: COLORS.textLight,
+    fontSize: TYPOGRAPHY.size.sm,
+    fontWeight: TYPOGRAPHY.weight.semibold,
   },
   botonTexto: {
     color: COLORS.textLight,

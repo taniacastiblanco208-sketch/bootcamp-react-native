@@ -9,6 +9,7 @@ import { DetailScreen } from '../screens/DetailScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { QuoteScreen } from '../screens/QuoteScreen';
 import { SavedScreen } from '../screens/SavedScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
 import { useSavedStore } from '../stores/savedStore';
 import { COLORS, TYPOGRAPHY } from '../theme';
 import { HomeStackParamList, RootTabParamList } from './types';
@@ -20,6 +21,7 @@ const Stack = createNativeStackNavigator<HomeStackParamList>();
 const ICONOS: Record<keyof RootTabParamList, keyof typeof Ionicons.glyphMap> = {
   Home: 'home-outline',
   Saved: 'bookmark-outline',
+  Settings: 'settings-outline',
 };
 
 // Stack de la pestaña Catálogo: lista -> detalle
@@ -93,6 +95,8 @@ export function RootNavigator(): React.JSX.Element {
           tabBarBadge: cantidadGuardados > 0 ? cantidadGuardados : undefined,
         }}
       />
+      {/* Preferencias (MMKV) y código de acceso (SecureStore) */}
+      <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'Ajustes' }} />
     </Tab.Navigator>
   );
 }
